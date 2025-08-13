@@ -4,6 +4,7 @@ const express = require("express");
 const cors = require("cors");
 const bcrypt = require("bcryptjs");
 const mysql = require("mysql2/promise");
+const fetch = (...args) => import('node-fetch').then(({default: fetch}) => fetch(...args));
 
 const app = express();
 app.use(cors({ origin: true, credentials: true }));
@@ -116,21 +117,7 @@ app.get("/batches", async (_req, res) => {
   }
 });
 
-/* ------------ SIGNUP (users + student_profiles) ------------
-Body JSON:
-{
-  "institution_id": 1,
-  "username": "john1",
-  "email": "john@x.com",
-  "password": "secret",
-  "phone": "99999",
-  "first_name": "John",
-  "last_name": "Doe",
-  "gender": "M",
-  "dob": "2000-01-01",
-  "address": "Street, City"
-}
-------------------------------------------------------------- */
+/* ------------ SIGNUP (users + student_profiles) ------------ */
 app.post("/signup", async (req, res) => {
   const {
     institution_id = 1,
@@ -189,12 +176,7 @@ app.post("/signup", async (req, res) => {
   }
 });
 
-/* ------------ LOGIN (by username or email) ------------
-Body JSON:
-{ "username": "john1", "password": "secret" }
-or
-{ "email": "john@x.com", "password": "secret" }
-------------------------------------------------------- */
+/* ------------ LOGIN (by username or email) ------------ */
 app.post("/login", async (req, res) => {
   const rawUser = (req.body?.username || req.body?.email || "").trim();
   const password = (req.body?.password || "").trim();
@@ -244,6 +226,15 @@ app.listen(PORT, async () => {
   try {
     await getPool(); // init pool & test connection
     console.log(`🚀 Server running on port ${PORT}`);
+
+    // 🔄 Self-ping every 2 minutes to prevent sleeping
+    if (process.env.RENDER_EXTERNAL_URL) {
+      setInterval(() => {
+        fetch(`${process.env.RENDER_EXTERNAL_URL}/health`)
+          .then(res => console.log(`Self-ping: ${res.status}`))
+          .catch(err => console.error("Self-ping error:", err.message));
+      }, 120000); // 2 minutes
+    }
   } catch (err) {
     console.error("❌ Failed to start server:", err.message);
     process.exit(1);
